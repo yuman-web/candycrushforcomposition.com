@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Candy Crush</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-image: url('https://images.pexels.com/photos/1035655/pexels-photo-1035655.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .game-container {
+            text-align: center;
+            padding: 30px;
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            max-width: 500px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+        }
+
+        h1 {
+            color: #4A235A;
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(255, 255, 255, 0.5);
+        }
+
+        .status-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 10px 0;
+        }
+
+        .score-display {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #E74C3C;
+            text-shadow: 1px 1px 2px rgba(255, 255, 255, 0.5);
+        }
+
+        #gameCanvas {
+            border: 4px solid #8E44AD;
+            border-radius: 12px;
+            background-color: #fcfcfc;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.1);
+            touch-action: none;
+        }
+
+        .restart-button {
+            background: linear-gradient(45deg, #2ECC71, #27AE60);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            margin-top: 25px;
+            border-radius: 30px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 6px 12px rgba(46, 204, 113, 0.4);
+        }
+
+        .restart-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 16px rgba(46, 204, 113, 0.6);
+        }
+
+        .message-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            display: none;
+            z-index: 100;
+        }
+
+        .llm-features {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .llm-button {
+            background: linear-gradient(45deg, #F39C12, #E67E22);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            margin-bottom: 10px;
+            border-radius: 20px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 8px rgba(243, 156, 18, 0.4);
+            display: none; /* Initially hidden */
+        }
+
+        .llm-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(243, 156, 18, 0.6);
+        }
+
+        .explanation-box {
+            background: rgba(240, 240, 240, 0.9);
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            text-align: left;
+            font-size: 1em;
+            line-height: 1.6;
+            color: #555;
+            width: 90%;
+            display: none;
+        }
+
+        .loading-spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #f39c12;
+            animation: spin 1s ease infinite;
+            display: none;
+            margin-top: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 480px) {
+            .game-container {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <h1>糖果消除</h1>
+    <div class="status-bar">
+        <span class="score-display">分数: 0</span>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+    <button class="restart-button">重新开始</button>
+    
+    <div class="llm-features">
+        <button id="explainButton" class="llm-button">✨ 成语解释</button>
+        <button id="ttsButton" class="llm-button">✨ 语音播报</button>
+        <div id="loadingSpinner" class="loading-spinner"></div>
+        <div id="explanationBox" class="explanation-box"></div>
+        <audio id="ttsAudio" controls style="display: none; margin-top: 15px;"></audio>
+    </div>
+</div>
+
+<div id="messageBox" class="message-box"></div>
+
+<script>
+    window.onload = function() {
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.querySelector('.score-display');
+        const restartBtn = document.querySelector('.restart-button');
+        const messageBox = document.getElementById('messageBox');
+        
+        // LLM related elements
+        const explainBtn = document.getElementById('explainButton');
+        const ttsBtn = document.getElementById('ttsButton');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const explanationBox = document.getElementById('explanationBox');
+        const ttsAudio = document.getElementById('ttsAudio');
+
+        // 创建一个 audio context
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let audioBuffers = {};
+
+        // 游戏配置
+        const rows = 10;
+        const cols = 10;
+        const tileSize = 50;
+        
+        // 定义可匹配的词语和所有字
+        const wordPairs = ['恍然大悟', '神机妙算', '目不转睛', '心急如焚', '大吃一惊', '兴高采烈', '津津有味', '兴致勃勃', '忧心忡忡'];
+        const candyTypes = wordPairs.join('').split('');
+        const candyColors = ['#FF6347', '#FFD700', '#66CDAA', '#4682B4', '#DA70D6', '#FFA07A', '#20B2AA', '#9370DB', '#FF8C00', '#FF1493', '#00BFFF', '#98FB98'];
+        
+        let board = [];
+        let score = 0;
+        let activeCandy = null;
+        let isProcessing = false;
+        let animations = [];
+        let previousCandy = null;
+        let lastMatchedWord = '';
+
+        // 设置画布尺寸
+        canvas.width = cols * tileSize;
+        canvas.height = rows * tileSize;
+
+        // 加载音效文件
+        function loadAudio(url) {
+            return fetch(url)
+                .then(response => response.arrayBuffer())
+                .then(buffer => audioCtx.decodeAudioData(buffer));
+        }
+
+        function playSound(buffer) {
+            const source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioCtx.destination);
+            source.start();
+        }
+
+        // 消息框显示函数
+        function showMessage(text) {
+            messageBox.textContent = text;
+            messageBox.style.display = 'block';
+            setTimeout(() => {
+                messageBox.style.display = 'none';
+            }, 2000);
+        }
+
+        // 初始化游戏板
+        function initBoard() {
+            board = [];
+            for (let r = 0; r < rows; r++) {
+                board[r] = [];
+                for (let c = 0; c < cols; c++) {
+                    board[r][c] = randomCandy();
+                }
+            }
+            checkInitialMatches();
+        }
+
+        function checkInitialMatches() {
+            let hasMatch = true;
+            while (hasMatch) {
+                hasMatch = false;
+                // 检查是否有水平或垂直的词语匹配
+                const toClear = findMatches();
+                if (toClear.size > 0) {
+                    hasMatch = true;
+                    // 如果有匹配，重新生成这些位置的糖果
+                    for (const pos of toClear) {
+                        const [r, c] = pos.split('-').map(Number);
+                        board[r][c] = randomCandy();
+                    }
+                }
+            }
+        }
+
+        // 获取一个随机的字
+        function randomCandy() {
+            return candyTypes[Math.floor(Math.random() * candyTypes.length)];
+        }
+
+        // 绘制棋盘和字
+        function drawBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const candy = board[r][c];
+                    if (candy) {
+                        const candyIndex = candyTypes.indexOf(candy);
+                        const candyColor = candyColors[candyIndex % candyColors.length];
+                        
+                        const centerX = c * tileSize + tileSize / 2;
+                        const centerY = r * tileSize + tileSize / 2;
+                        const radius = tileSize / 2.5;
+
+                        // 绘制糖果的圆圈
+                        ctx.beginPath();
+                        ctx.arc(centerX, centerY, radius, 0, Math.PI * 2, false);
+                        ctx.fillStyle = candyColor;
+                        ctx.fill();
+                        ctx.closePath();
+
+                        // 绘制字
+                        ctx.font = `${tileSize * 0.5}px sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillStyle = '#FFFFFF'; // 字体颜色
+                        ctx.fillText(candy, centerX, centerY);
+
+                        if (activeCandy && activeCandy.r === r && activeCandy.c === c) {
+                            ctx.strokeStyle = '#FFD700';
+                            ctx.lineWidth = 4;
+                            ctx.strokeRect(c * tileSize, r * tileSize, tileSize, tileSize);
+                        }
+                    }
+                }
+            }
+        }
+
+        function drawAnimations(deltaTime) {
+            for (let i = animations.length - 1; i >= 0; i--) {
+                const anim = animations[i];
+                anim.time += deltaTime;
+                const progress = anim.time / anim.duration;
+
+                if (progress >= 1) {
+                    animations.splice(i, 1);
+                    continue;
+                }
+
+                const centerX = anim.c * tileSize + tileSize / 2;
+                const centerY = anim.r * tileSize + tileSize / 2;
+                const radius = tileSize / 2.5 * (1 - progress);
+                const alpha = 1 - progress;
+
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, 0, Math.PI * 2, false);
+                ctx.fillStyle = anim.color;
+                ctx.fill();
+                ctx.closePath();
+                ctx.restore();
+            }
+        }
+
+        let lastTime = 0;
+        // 主游戏循环
+        function gameLoop(currentTime) {
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+            drawBoard();
+            drawAnimations(deltaTime);
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 处理画布上的点击事件
+        function handleInput(event) {
+            if (isProcessing) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+            const c = Math.floor(x / tileSize);
+            const r = Math.floor(y / tileSize);
+
+            if (r >= 0 && r < rows && c >= 0 && c < cols) {
+                if (!activeCandy) {
+                    activeCandy = { r, c };
+                } else {
+                    const dr = Math.abs(r - activeCandy.r);
+                    const dc = Math.abs(c - activeCandy.c);
+
+                    if ((dr === 1 && dc === 0) || (dr === 0 && dc === 1)) {
+                        swapCandies(activeCandy, { r, c });
+                    }
+                    activeCandy = null;
+                }
+            }
+        }
+
+        // 交换字
+        function swapCandies(c1, c2) {
+            isProcessing = true;
+            const temp = board[c1.r][c1.c];
+            board[c1.r][c1.c] = board[c2.r][c2.c];
+            board[c2.r][c2.c] = temp;
+
+            setTimeout(() => {
+                checkMatchesAndProcess();
+                isProcessing = false;
+            }, 300);
+        }
+
+        function findMatches() {
+            let toClear = new Set();
+            let matchedWord = null;
+            
+            // 水平检查 (从左到右和从右到左)
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols - 3; c++) {
+                    const phraseLTR = board[r][c] + board[r][c+1] + board[r][c+2] + board[r][c+3];
+                    if (wordPairs.includes(phraseLTR)) {
+                        matchedWord = phraseLTR;
+                        for(let i = 0; i < 4; i++) {
+                            toClear.add(`${r}-${c+i}`);
+                        }
+                    }
+                    const phraseRTL = board[r][c+3] + board[r][c+2] + board[r][c+1] + board[r][c];
+                    if (wordPairs.includes(phraseRTL)) {
+                        matchedWord = phraseRTL;
+                        for(let i = 0; i < 4; i++) {
+                            toClear.add(`${r}-${c+i}`);
+                        }
+                    }
+                }
+            }
+            
+            // 垂直检查 (从上到下和从下到上)
+            for (let c = 0; c < cols; c++) {
+                for (let r = 0; r < rows - 3; r++) {
+                    const phraseTTB = board[r][c] + board[r+1][c] + board[r+2][c] + board[r+3][c];
+                    if (wordPairs.includes(phraseTTB)) {
+                        matchedWord = phraseTTB;
+                        for(let i = 0; i < 4; i++) {
+                            toClear.add(`${r+i}-${c}`);
+                        }
+                    }
+                    const phraseBTT = board[r+3][c] + board[r+2][c] + board[r+1][c] + board[r][c];
+                    if (wordPairs.includes(phraseBTT)) {
+                        matchedWord = phraseBTT;
+                        for(let i = 0; i < 4; i++) {
+                            toClear.add(`${r+i}-${c}`);
+                        }
+                    }
+                }
+            }
+            if (matchedWord) {
+                lastMatchedWord = matchedWord;
+            }
+            return toClear;
+        }
+
+        // 检查匹配并处理棋盘
+        function checkMatchesAndProcess() {
+            let toClear = findMatches();
+
+            if (toClear.size > 0) {
+                playSound(audioBuffers.clearSound);
+                // 添加消除动画
+                for (const pos of toClear) {
+                    const [r, c] = pos.split('-').map(Number);
+                    const candyType = board[r][c];
+                    const candyIndex = candyTypes.indexOf(candyType);
+                    const candyColor = candyColors[candyIndex % candyColors.length];
+                    animations.push({r, c, color: candyColor, time: 0, duration: 300});
+                    board[r][c] = null;
+                }
+                
+                addScore(toClear.size);
+                
+                // 显示LLM按钮
+                if (lastMatchedWord) {
+                    explainBtn.style.display = 'inline-block';
+                    ttsBtn.style.display = 'inline-block';
+                    explanationBox.style.display = 'none';
+                    ttsAudio.style.display = 'none';
+                    showMessage(`成语“${lastMatchedWord}”已消除！`);
+                }
+
+                // 清除后，处理重力下落和新字
+                setTimeout(processBoard, 300);
+            }
+        }
+
+        // 处理匹配后的棋盘变化
+        function processBoard() {
+            // 重力：字下落
+            for (let c = 0; c < cols; c++) {
+                let emptyCount = 0;
+                for (let r = rows - 1; r >= 0; r--) {
+                    if (board[r][c] === null) {
+                        emptyCount++;
+                    } else if (emptyCount > 0) {
+                        board[r + emptyCount][c] = board[r][c];
+                        board[r][c] = null;
+                    }
+                }
+                // 填充新字
+                for (let r = 0; r < emptyCount; r++) {
+                    board[r][c] = randomCandy();
+                }
+            }
+            
+            // 重新检查是否有新的连锁反应
+            setTimeout(() => {
+                const newMatches = findMatches();
+                if (newMatches.size > 0) {
+                    checkMatchesAndProcess();
+                } else {
+                    isProcessing = false;
+                }
+            }, 300);
+        }
+
+        // 更新分数
+        function addScore(points) {
+            score += points;
+            scoreDisplay.textContent = `分数: ${score}`;
+        }
+
+        // 重新开始游戏
+        function restartGame() {
+            score = 0;
+            activeCandy = null;
+            isProcessing = false;
+            addScore(0);
+            initBoard();
+            explainBtn.style.display = 'none';
+            ttsBtn.style.display = 'none';
+            explanationBox.style.display = 'none';
+            ttsAudio.style.display = 'none';
+            lastMatchedWord = '';
+        }
+
+        // LLM Integration
+        async function getIdiomExplanation(idiom) {
+            loadingSpinner.style.display = 'block';
+            explanationBox.style.display = 'none';
+            ttsAudio.style.display = 'none';
+
+            const userPrompt = `请用中文简要解释成语 "${idiom}" 的含义和用法。请用作一名中国文化老师，保持简明扼要，控制在两句话内。`;
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: {
+                    parts: [{ text: "您是一名精通中国文化和语言的老师。请用简洁明了的语言回答。" }]
+                },
+                model: "gemini-2.5-flash-preview-05-20"
+            };
+            const apiKey = ""; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            try {
+                let retries = 3;
+                while (retries > 0) {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) {
+                        const result = await response.json();
+                        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                        if (text) {
+                            explanationBox.textContent = text;
+                            explanationBox.style.display = 'block';
+                            return;
+                        }
+                    } else if (response.status === 429) {
+                        const delay = Math.pow(2, 3 - retries) * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        retries--;
+                    } else {
+                        throw new Error(`API error: ${response.status} ${response.statusText}`);
+                    }
+                }
+                explanationBox.textContent = '未能获取解释。请稍后重试。';
+                explanationBox.style.display = 'block';
+
+            } catch (error) {
+                console.error('Error fetching explanation:', error);
+                explanationBox.textContent = '获取解释时出错。请检查网络连接。';
+                explanationBox.style.display = 'block';
+            } finally {
+                loadingSpinner.style.display = 'none';
+            }
+        }
+
+        async function getIdiomTTS(idiom) {
+            loadingSpinner.style.display = 'block';
+            explanationBox.style.display = 'none';
+            ttsAudio.style.display = 'none';
+
+            const payload = {
+                contents: [{ parts: [{ text: idiom }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: "Rasalgethi" }
+                        }
+                    }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+            try {
+                let retries = 3;
+                while (retries > 0) {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) {
+                        const result = await response.json();
+                        const part = result?.candidates?.[0]?.content?.parts?.[0];
+                        const audioData = part?.inlineData?.data;
+                        const mimeType = part?.inlineData?.mimeType;
+
+                        if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                            const pcmData = base64ToArrayBuffer(audioData);
+                            const pcm16 = new Int16Array(pcmData);
+                            const sampleRate = parseInt(mimeType.match(/rate=(\d+)/)[1], 10);
+                            const wavBlob = pcmToWav(pcm16, sampleRate);
+                            const audioUrl = URL.createObjectURL(wavBlob);
+                            ttsAudio.src = audioUrl;
+                            ttsAudio.style.display = 'block';
+                            ttsAudio.play();
+                            return;
+                        } else {
+                            throw new Error('Invalid audio data from API');
+                        }
+                    } else if (response.status === 429) {
+                        const delay = Math.pow(2, 3 - retries) * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        retries--;
+                    } else {
+                        throw new Error(`API error: ${response.status} ${response.statusText}`);
+                    }
+                }
+                showMessage('未能生成语音。请稍后重试。');
+
+            } catch (error) {
+                console.error('Error fetching TTS:', error);
+                showMessage('生成语音时出错。请检查网络连接。');
+            } finally {
+                loadingSpinner.style.display = 'none';
+            }
+        }
+
+        // Helper functions for TTS
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWav(pcm16, sampleRate) {
+            const pcmData = pcm16.buffer;
+            const len = pcmData.byteLength;
+            const wavData = new ArrayBuffer(len + 44);
+            const view = new DataView(wavData);
+            const channels = 1;
+            const bitsPerSample = 16;
+            const byteRate = sampleRate * channels * bitsPerSample / 8;
+            const blockAlign = channels * bitsPerSample / 8;
+
+            // RIFF header
+            view.setUint32(0, 0x46464952, true); // "RIFF"
+            view.setUint32(4, 36 + len, true);
+            view.setUint32(8, 0x45564157, true); // "WAVE"
+            
+            // FMT chunk
+            view.setUint32(12, 0x20746d66, true); // "fmt "
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM format
+            view.setUint16(22, channels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitsPerSample, true);
+
+            // DATA chunk
+            view.setUint32(36, 0x61746164, true); // "data"
+            view.setUint32(40, len, true);
+            
+            // PCM data
+            const pcmBytes = new Uint8Array(pcmData);
+            for (let i = 0; i < len; i++) {
+                view.setUint8(44 + i, pcmBytes[i]);
+            }
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+
+        // 事件监听器
+        canvas.addEventListener('mousedown', handleInput);
+        restartBtn.addEventListener('click', restartGame);
+        explainBtn.addEventListener('click', () => {
+            if (lastMatchedWord) {
+                getIdiomExplanation(lastMatchedWord);
+            }
+        });
+        ttsBtn.addEventListener('click', () => {
+            if (lastMatchedWord) {
+                getIdiomTTS(lastMatchedWord);
+            }
+        });
+        
+        // 预加载音效
+        Promise.all([
+            loadAudio('https://cdn.pixabay.com/audio/2023/11/17/short-success-sound-effect-166291.wav')
+        ]).then(buffers => {
+            audioBuffers.clearSound = buffers[0];
+            initBoard();
+            requestAnimationFrame(gameLoop);
+        }).catch(e => {
+            console.error('Failed to load sounds:', e);
+            showMessage('加载音效失败');
+            initBoard();
+            requestAnimationFrame(gameLoop);
+        });
+    };
+</script>
+
+</body>
+</html>
